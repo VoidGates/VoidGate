@@ -275,8 +275,7 @@ async fn proxy_redacts_on_the_way_to_the_model_and_on_the_way_back() {
         }
         let req = String::from_utf8_lossy(&buf[..read]).to_string();
         let _ = tx.send(req);
-        let reply =
-            r#"{"choices":[{"message":{"role":"assistant","content":"call +1 415 555 2671"}}]}"#;
+        let reply = r#"{"id":"chat-test","object":"chat.completion","created":123,"model":"test-model","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"call +1 415 555 2671"}}]}"#;
         let raw = format!(
             "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
             reply.len()

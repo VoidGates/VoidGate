@@ -58,7 +58,11 @@ pub(crate) async fn proxy_chat(
             AppError::Unavailable
         })?;
 
-    let mut request = state.http.post(url).body(forward);
+    let mut request = state
+        .http
+        .post(url)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(forward);
     if let Some(authorization) = headers.get(header::AUTHORIZATION) {
         request = request.header(header::AUTHORIZATION, authorization);
     }
@@ -167,6 +171,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn streaming_and_tool_calls_never_reach_upstream() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        let state = state_with(Some(format!("http://{address}")));
+        for body in [
+            r#"{"model":"m","stream":true,"messages":[{"role":"user","content":"hello"}]}"#,
+            r#"{"model":"m","messages":[{"role":"user","content":"hello","tool_calls":[]}]}"#,
+        ] {
+            assert_eq!(post(&state, body).await.0, StatusCode::BAD_REQUEST);
+        }
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(150), listener.accept())
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
     async fn refuses_to_forward_when_no_upstream_is_configured() {
         let state = AppState::new(key(), vec![]).expect("state");
         let (status, body) = post(
@@ -189,7 +213,7 @@ mod tests {
             let (mut socket, _) = listener.accept().await.expect("accept");
             let mut buf = vec![0u8; 8192];
             let _ = socket.read(&mut buf).await;
-            let reply = r#"{"choices":[{"message":{"role":"assistant","content":"Your mail is ada@example.com"}}]}"#;
+            let reply = r#"{"id":"chat-test","object":"chat.completion","created":123,"model":"test-model","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Your mail is ada@example.com"}}]}"#;
             let raw = format!(
                 "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
                 reply.len()
@@ -209,6 +233,54 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "{body}");
         assert!(body.contains("[redacted]"), "{body}");
         assert!(!body.contains("ada@example.com"), "{body}");
+    }
+
+    #[tokio::test]
+    async fn sends_json_content_type_and_preserves_safe_completion_contract() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.expect("accept");
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 1024];
+            while !request.windows(4).any(|bytes| bytes == b"\r\n\r\n") {
+                let n = socket.read(&mut buffer).await.expect("read");
+                assert_ne!(n, 0);
+                request.extend_from_slice(&buffer[..n]);
+            }
+            let headers = String::from_utf8_lossy(&request).to_ascii_lowercase();
+            let valid = headers
+                .lines()
+                .any(|line| line.trim() == "content-type: application/json");
+            let reply = r#"{"id":"chatcmpl-test","object":"chat.completion","created":1234,"model":"test-model","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"mail ada@example.com","refusal":null,"annotations":[]}}],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15,"secret":"hidden"},"extra":"hidden"}"#;
+            let status = if valid {
+                "200 OK"
+            } else {
+                "415 Unsupported Media Type"
+            };
+            let raw = format!("HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}", reply.len());
+            socket.write_all(raw.as_bytes()).await.expect("write");
+        });
+        let state = state_with(Some(format!("http://{address}/v1/chat/completions")));
+        let (status, body) = post(&state, &chat_body(&[("user", "Hello")])).await;
+        server.await.expect("server");
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let response: serde_json::Value = serde_json::from_str(&body).expect("json");
+        assert_eq!(response["id"], "chatcmpl-test");
+        assert_eq!(response["object"], "chat.completion");
+        assert_eq!(response["created"], 1234);
+        assert_eq!(response["model"], "test-model");
+        assert_eq!(response["choices"][0]["index"], 0);
+        assert_eq!(response["choices"][0]["finish_reason"], "stop");
+        assert_eq!(
+            response["choices"][0]["message"]["content"],
+            "mail [redacted]"
+        );
+        assert_eq!(response["usage"]["total_tokens"], 15);
+        assert!(!body.contains("hidden"));
+        assert!(!body.contains("ada@example.com"));
     }
 
     fn state_with(upstream: Option<String>) -> AppState {
@@ -324,7 +396,7 @@ mod tests {
     async fn a_clean_exchange_records_input_then_output() {
         let url = spawn_upstream(
             "200 OK",
-            r#"{"choices":[{"message":{"role":"assistant","content":"Sure, here is a summary."}}]}"#,
+            r#"{"id":"chat-test","object":"chat.completion","created":123,"model":"test-model","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Sure, here is a summary."}}]}"#,
         )
         .await;
         let state = state_with(Some(url));
@@ -344,7 +416,7 @@ mod tests {
     async fn the_output_event_aggregates_every_choice() {
         let url = spawn_upstream(
             "200 OK",
-            r#"{"choices":[{"message":{"content":"Mail ada@example.com"}},{"message":{"content":"Or bob@example.com"}},{"message":{"content":"fine"}}]}"#,
+            r#"{"id":"chat-test","object":"chat.completion","created":123,"model":"test-model","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Mail ada@example.com"}},{"index":1,"finish_reason":"stop","message":{"role":"assistant","content":"Or bob@example.com"}},{"index":2,"finish_reason":"stop","message":{"role":"assistant","content":"fine"}}]}"#,
         )
         .await;
         let state = state_with(Some(url));
@@ -375,9 +447,13 @@ mod tests {
     async fn a_failed_model_call_records_no_output() {
         let not_ok = spawn_upstream("500 Internal Server Error", r#"{"error":"boom"}"#).await;
         let bad_json = spawn_upstream("200 OK", "this is not json").await;
+        let incomplete = spawn_upstream(
+            "200 OK",
+            r#"{"id":"chat-test","object":"chat.completion","model":"test-model","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hello"}}]}"#,
+        ).await;
         let unreachable = "http://127.0.0.1:1/nowhere".to_owned();
 
-        for url in [not_ok, bad_json, unreachable] {
+        for url in [not_ok, bad_json, incomplete, unreachable] {
             let state = state_with(Some(url.clone()));
             let (status, _) = post(&state, &chat_body(&[("user", "Hello there")])).await;
             assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{url}");
@@ -432,7 +508,7 @@ mod tests {
     async fn events_hold_neither_the_message_nor_the_model_reply() {
         let url = spawn_upstream(
             "200 OK",
-            r#"{"choices":[{"message":{"content":"resposta-marcador-77b1 ada@example.com"}}]}"#,
+            r#"{"id":"chat-test","object":"chat.completion","created":123,"model":"test-model","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"resposta-marcador-77b1 ada@example.com"}}]}"#,
         )
         .await;
         let state = state_with(Some(url));

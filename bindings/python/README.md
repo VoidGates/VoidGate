@@ -220,7 +220,7 @@ The rules, enforced on every tool call the model asks for:
 
 Without `approve`, or when it does not return exactly `True`, the call raises `voidgate.ToolBlocked` (a subclass of `Blocked`, with `.call`). `approve` can be `async` with `AsyncOpenAI`. For a public chatbot, treat user messages as untrusted too: `ToolPolicy(..., untrusted_roles={"tool", "user"})`.
 
-The model sees `[EMAIL_1]`, but your tool receives the real value: placeholders in tool-call arguments are put back before your code runs.
+Tool-call argument values are inspected before delivery: detected attacks block, and newly generated personal data is masked. Only placeholders for values supplied by the caller are restored. Arguments must be a JSON object; malformed JSON, other top-level types and keys containing detected sensitive content are rejected.
 
 For other SDKs, use the same engine directly:
 

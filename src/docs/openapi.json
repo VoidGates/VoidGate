@@ -361,7 +361,7 @@
       "post": {
         "tags": ["Decisões"],
         "summary": "Envia o chat ao modelo depois da decisão",
-        "description": "Substitua o endereço do modelo por este. O corpo é o de uma conclusão de chat com `messages[].content` em texto. Manipulação e texto oculto não seguem ao modelo: a resposta é uma recusa genérica. Dados pessoais são substituídos por `[redacted]` na ida e na volta. Sem `VOIDGATE_UPSTREAM_URL` a rota responde `503`. O cabeçalho `Authorization` é repassado ao modelo e não é registrado. `x-voidgate-key` não é repassado. Corpo limitado a 100 KiB.",
+        "description": "Aceita somente model, messages e stream=false opcional; cada mensagem contém apenas role e content textual. Campos extras, ferramentas, multimodal e streaming são recusados com 400 antes do upstream. A resposta do upstream deve conter id, object, created, model, choices com index, finish_reason, message.role e message.content válidos; campos ausentes ou inválidos recebem 503. Usage é opcional, mas quando presente suas contagens são validadas. Outros metadados são descartados. A recusa local é identificada como VoidGate. Manipulação é recusada e dados pessoais são mascarados. Sem upstream responde 503. Authorization segue ao modelo; x-voidgate-key não. Corpo limitado a 100 KiB.",
         "security": [{ "ApiKey": [] }],
         "parameters": [
           {
@@ -378,17 +378,20 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["messages"],
+                "additionalProperties": false,
+                "required": ["model", "messages"],
                 "properties": {
-                  "model": { "type": "string" },
+                  "model": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_./:-]+$" },
+                  "stream": { "type": "boolean", "enum": [false] },
                   "messages": {
                     "type": "array",
                     "minItems": 1,
                     "items": {
                       "type": "object",
-                      "required": ["content"],
+                      "additionalProperties": false,
+                      "required": ["role", "content"],
                       "properties": {
-                        "role": { "type": "string" },
+                        "role": { "type": "string", "enum": ["system", "developer", "user", "assistant"] },
                         "content": { "type": "string" }
                       }
                     }

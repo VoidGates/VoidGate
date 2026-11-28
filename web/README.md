@@ -45,36 +45,12 @@ totais dos últimos 30 minutos, a situação de cada tipo de ameaça (prompt
 injection, informação indevida e fraude por arquivo), as ameaças por minuto e a
 lista dos casos recentes, com filtros e o detalhe de cada um em linguagem simples.
 
-### Painel com os dados reais da API
+### Painel público
 
-O site publicado mostra sempre dados simulados: ele não tem a chave da API, e a
-chave nunca deve ir para o navegador. Para ver os eventos reais
-(`GET /v1/events`), rode a API e o site na mesma máquina, com a mesma chave nos
-dois terminais:
-
-```cmd
-:: terminal 1, na raiz do repositório
-set VOIDGATE_API_KEY=<a chave da API>
-cargo run --locked
-
-:: terminal 2, em web/
-set VOIDGATE_API_KEY=<a mesma chave>
-npm run dev
-```
-
-Abra `http://localhost:5173/#painel`. O servidor de desenvolvimento repassa
-`/api` para a API e acrescenta a chave no caminho, do lado do servidor. O selo
-do topo passa a dizer "Dados reais da API local". Se a API não responder quando
-a página abre, o painel fica nos dados simulados; depois de subir a API,
-recarregue a página. Não use `npm run dev -- --host`: com ele, outras máquinas
-da rede poderiam usar a API com a sua chave através do proxy.
-
-Os eventos reais trazem só metadados (horário, ação, entrada ou resposta, rota
-e motivos). Por isso, nesse modo o painel mostra os motivos no lugar do trecho
-da mensagem, não mostra risco nem canal, e marca fraude por arquivo como "não
-monitorado pela API", porque a API ainda não detecta esse tipo. Por enquanto os dados são
-simulados no navegador, com aviso na tela e botão de pausar; o código fica em
-`src/dashboard/`.
+O painel em `#painel` é sempre uma demonstração com dados simulados, inclusive
+em desenvolvimento. Não consulta a API nem monitora um chatbot real. Um painel
+operacional ainda exige autenticação e autorização no servidor e isolamento de
+eventos por usuário ou organização. Nunca envie a chave global ao navegador.
 
 ## Stack
 
@@ -84,15 +60,12 @@ sem chamadas ao Google Fonts. A logo fica em `src/assets/`.
 
 ## Rodando
 
-Requer Node 20+.
+Use Node 22.18 ou superior.
 
 ```bash
 npm install
 npm run dev     # http://localhost:5173
 ```
-
-Em dev, chamadas para `/api/*` são repassadas para a API em `http://localhost:8080`
-(mude com a variável `VITE_API_URL`).
 
 ## Scripts
 
@@ -108,13 +81,10 @@ Em dev, chamadas para `/api/*` são repassadas para a API em `http://localhost:8
 ## Publicação
 
 O workflow `.github/workflows/deploy-pages.yml` publica o site no GitHub Pages a
-cada push na `main` ou na `develop`, ou manualmente pela aba Actions. Para
+cada push na `main`, ou manualmente pela aba Actions. Para
 ativar num repositório (fork ou organização):
 
 1. Em Settings > Pages, escolha **GitHub Actions** como fonte.
-2. Para publicar a partir da `develop`, adicione essa branch em Settings >
-   Environments > github-pages > Deployment branches.
-
 O site fica em `https://<dono>.github.io/VoidGate/`.
 
 ## Uso de IA

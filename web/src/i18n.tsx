@@ -92,8 +92,8 @@ const copy = {
       stale: 'A API parou de responder: últimos dados recebidos',
       pause: 'Pausar',
       resume: 'Retomar',
-      title: 'Painel de monitoramento',
-      lead: 'Como o VoidGate está protegendo o chatbot agora.',
+      title: 'Demonstração do painel',
+      lead: 'Exemplo ilustrativo com dados simulados. Este painel não monitora um chatbot real.',
       window: 'Últimos 30 minutos',
       totals: {
         analyzed: 'mensagens analisadas',
@@ -291,8 +291,8 @@ const copy = {
       stale: 'The API stopped answering: last data received',
       pause: 'Pause',
       resume: 'Resume',
-      title: 'Monitoring panel',
-      lead: 'How VoidGate is protecting the chatbot right now.',
+      title: 'Dashboard demonstration',
+      lead: 'Illustrative simulated data. This dashboard does not monitor a real chatbot.',
       window: 'Last 30 minutes',
       totals: {
         analyzed: 'messages analyzed',

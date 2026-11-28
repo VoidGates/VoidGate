@@ -188,7 +188,7 @@ src/
 
 - `GET /health` e `GET /live` indicam que o processo está ativo. `GET /ready` verifica se o estado em memória do limitador está disponível. Não há dependências externas configuradas nesta etapa.
 - `POST /v1/decisions/http` exige `x-voidgate-key` e JSON com `method` e `path`. O corpo é limitado a 4 KiB.
-- `POST /v1/proxy/chat` recebe o chat no lugar do modelo. O corpo segue o formato `{model, messages:[{role, content}]}` e `content` precisa ser texto. Sem `VOIDGATE_UPSTREAM_URL` a resposta é 503. `block` não chama o modelo e devolve uma recusa genérica. `mask` troca o trecho por `[redacted]` na ida e na volta. O cabeçalho `Authorization` segue para o modelo; `x-voidgate-key` não segue.
+- `POST /v1/proxy/chat` aceita apenas `{model, messages:[{role, content}]}` e `stream: false` opcional. O nome do modelo usa até 128 caracteres ASCII alfanuméricos ou `- _ . / :`; cada mensagem contém somente papel e texto. Campos extras, ferramentas, conteúdo multimodal e `stream: true` recebem 400 antes do upstream. A resposta do upstream exige `id`, `object`, `created`, `model` e `choices` com `index`, `finish_reason`, `message.role` e `message.content` válidos; ausência ou valor inválido recebe 503. `usage` é opcional; quando presente, suas contagens são validadas. Outros metadados são descartados. A recusa local é identificada como VoidGate. Sem `VOIDGATE_UPSTREAM_URL` a resposta é 503. `block` não chama o modelo; `mask` substitui o trecho por `[redacted]`. `Authorization` segue para o modelo; `x-voidgate-key` não.
 
 Exemplo no PowerShell, em outro terminal que também tenha `VOIDGATE_API_KEY` definida:
 

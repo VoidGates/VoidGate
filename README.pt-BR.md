@@ -220,7 +220,7 @@ O VoidGate ajuda a reduzir quanto dado pessoal chega ao modelo de IA e mantém u
 O projeto está antes da versão 1.0. Leve em conta:
 
 - A detecção de manipulação é uma **lista fechada de padrões**, não um classificador. A normalização impede disfarces, mas uma paráfrase nova ainda pode passar.
-- O proxy ainda não aceita `stream: true`: a requisição recebe `503` e falha fechado ([#13](https://github.com/VoidGates/VoidGate/issues/13)). Conteúdo multimodal (`content` em lista) recebe `400`.
+- O proxy aceita somente `model`, `messages` de texto e `stream: false` opcional. Streaming, ferramentas, conteúdo multimodal e outros campos recebem `400` antes da chamada ao modelo. Respostas incompletas ou inesperadas do upstream recebem `503`; somente metadados Chat Completions validados são preservados. A recusa gerada localmente é identificada como VoidGate.
 - O servidor não tem TLS no processo, rate limit compartilhado entre réplicas nem várias empresas na mesma instalação. Coloque-o atrás de um gateway com TLS.
 - Os eventos de decisão ficam em memória e se perdem quando o processo reinicia.
 - A demonstração do site usa regras simplificadas no navegador e não é o motor.

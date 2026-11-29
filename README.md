@@ -218,7 +218,7 @@ VoidGate helps reduce how much personal data reaches an AI model and keeps a met
 The project is pre-1.0. Keep in mind:
 
 - Injection detection is a **closed list of patterns**, not a classifier. Normalization stops disguises, but a new paraphrase can still get through.
-- The proxy does not support `stream: true` yet: the request gets `503` and fails closed ([#13](https://github.com/VoidGates/VoidGate/issues/13)). Multimodal content (`content` as a list) gets `400`.
+- The proxy accepts only `model`, text-only `messages` and optional `stream: false`. Streaming, tools, multimodal content and other fields get `400` before the model is called. Incomplete or unexpected upstream replies get `503`; only validated Chat Completions metadata is retained. The locally generated refusal is identified as VoidGate.
 - The server has no in-process TLS, no rate limit shared across replicas and no multi-tenancy. Run it behind a gateway that terminates TLS.
 - Decision events are kept in memory and are lost when the process restarts.
 - The website demo runs simplified rules in the browser and is not the engine.

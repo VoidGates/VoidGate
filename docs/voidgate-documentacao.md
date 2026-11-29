@@ -390,7 +390,7 @@ O texto é comparado em minúsculas, sem acento e sem esses invisíveis. O resul
 
 O workflow `deploy-pages.yml` publica o site no GitHub Pages a cada push em `main` ou `develop`, ou manualmente pela aba Actions. O endereço fica `https://<dono>.github.io/VoidGate/`.
 
-Em desenvolvimento, o Vite repassa `/api/*` para `http://localhost:8080`, endereço trocável por `VITE_API_URL`. O site ainda não usa esse proxy.
+O painel público usa apenas dados simulados, também em desenvolvimento; o Vite não repassa a chave da API.
 
 | Comando | Efeito |
 | --- | --- |

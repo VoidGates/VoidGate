@@ -3,7 +3,7 @@ import { allStatuses, latestThreats, recentlyBlocked, threatsPerMinute, totals }
 import type { EventFilter } from '../dashboard/status.ts'
 import type { CategoryStatus } from '../dashboard/status.ts'
 import { isMonitored } from '../dashboard/api.ts'
-import { useEventFeed } from '../dashboard/useEventFeed.ts'
+import { useSimulatedEvents } from '../dashboard/useSimulatedEvents.ts'
 import { useLang } from '../i18n.tsx'
 import { DashboardChart } from './DashboardChart.tsx'
 import { EventDetail, EventList } from './DashboardEvents.tsx'
@@ -29,8 +29,8 @@ export function Dashboard() {
   const { lang, text, toggle } = useLang()
   const copy = text.panel
   const [paused, setPaused] = useState(false)
-  const { events, now, source } = useEventFeed(paused)
-  const live = source !== 'simulated'
+  const { events, now } = useSimulatedEvents(paused)
+  const live = false
   const [filter, setFilter] = useState<EventFilter>('all')
   // null follows the newest threat; a click pins the chosen one while it stays in the window.
   const [pinnedId, setPinnedId] = useState<string | null>(null)
@@ -68,9 +68,9 @@ export function Dashboard() {
           </nav>
         </div>
         <div className="dash__controls">
-          <span className={`dash__demo dash__demo--${source}`}>
+          <span className="dash__demo dash__demo--simulated">
             <span className="dot" aria-hidden="true" />
-            {source === 'api' ? copy.live : source === 'partial' ? copy.partial : source === 'stale' ? copy.stale : copy.demo}
+            {copy.demo}
           </span>
           <button type="button" className="dash__button" aria-pressed={paused} onClick={() => setPaused((value) => !value)}>
             {paused ? copy.resume : copy.pause}

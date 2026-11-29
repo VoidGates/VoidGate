@@ -25,7 +25,7 @@ import json
 from typing import Any, Awaitable, Callable, Union
 
 from ._guard import Blocked, Conversation, Guard, _restore
-from ._policy import ToolBlocked, ToolCall, ToolPolicy, _parse
+from ._policy import ToolBlocked, ToolCall, ToolPolicy
 
 __all__ = ["protect"]
 
@@ -68,13 +68,35 @@ def protect(
                 message.content = _restore(reply.redacted, known)
             for call in getattr(message, "tool_calls", None) or ():
                 function = call.function
-                arguments = _parse(function.arguments)
+                if not isinstance(function.arguments, str):
+                    raise ValueError("voidgate: invalid tool arguments")
+                try:
+                    arguments = json.loads(function.arguments)
+                except (ValueError, TypeError):
+                    raise ValueError("voidgate: invalid tool arguments") from None
+                if not isinstance(arguments, dict):
+                    raise ValueError("voidgate: invalid tool arguments")
+
+                def inspect_argument(value: Any) -> Any:
+                    if isinstance(value, str):
+                        result = guard._inspect(value, conversation._vault)
+                        if result.action == "block":
+                            raise Blocked(result)
+                        return result.redacted
+                    if isinstance(value, list):
+                        return [inspect_argument(item) for item in value]
+                    if isinstance(value, dict):
+                        for key in value:
+                            result = guard._inspect(key, conversation._vault)
+                            if result.action != "allow":
+                                raise ValueError("voidgate: unsafe tool argument key")
+                        return {key: inspect_argument(item) for key, item in value.items()}
+                    return value
+
+                arguments = inspect_argument(arguments)
                 restored = _restore_arguments(arguments, known)
-                # Rewritten only when a placeholder came back, so invalid or
-                # untouched arguments reach your code exactly as the model sent them.
-                if restored != arguments and isinstance(function.arguments, str):
-                    function.arguments = json.dumps(restored, ensure_ascii=False)
-                    arguments = restored
+                function.arguments = json.dumps(restored, ensure_ascii=False)
+                arguments = restored
                 if policy is not None:
                     decision = policy._check(function.name, arguments, conversation)
                     if not decision.allowed:
